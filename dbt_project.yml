@@ -1,16 +1,12 @@
 
-# Name your project! Project names should contain only lowercase characters
-# and underscores. A good package name should reflect your organization's
-# name or the intended use of these models
-name: 'enpal_assessment_project'
+# CRM Analytics Project - Medallion Architecture
+name: 'crm_analytics'
 version: '1.0.0'
 
 # This setting configures which "profile" dbt uses for this project.
-profile: 'enpal_assessment_project'
+profile: 'crm_analytics'
 
 # These configurations specify where dbt should look for different types of files.
-# The `model-paths` config, for example, states that models in this project can be
-# found in the "models/" directory. You probably won't need to change these!
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
@@ -22,15 +18,118 @@ clean-targets:         # directories to be removed by `dbt clean`
   - "target"
   - "dbt_packages"
 
+# Packages configuration
+packages:
+  - package: dbt-labs/dbt_utils
+    version: 1.1.1
 
-# Configuring models
-# Full documentation: https://docs.getdbt.com/docs/configuring-models
-
-# In this example config, we tell dbt to build all models in the example/
-# directory as views. These settings can be overridden in the individual model
-# files using the `{{ config(...) }}` macro.
+# Medallion Architecture Configuration
 models:
-  enpal_assessment_project:
-    # Config indicated by + and applies to all files under models/example/
-    +schema: pipedrive_analytics
-    +materialized: table
+  crm_analytics:
+    # Raw layer (Bronze) - already in public schema
+    # No configuration needed as it's the source data
+    
+    # Standardized layer (Silver) - cleaned and standardized data
+    standardized:
+      +schema: standardized
+      +materialized: table
+      +post-hook: "ANALYZE {{ this }}"
+      
+      # Specific indexes for standardized models
+      stg_activities:
+        +materialized: incremental
+        +unique_key: activity_id
+        +on_schema_change: "append_new_columns"
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_id ON {{ this }} (activity_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_user_deal ON {{ this }} (user_id, deal_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_due_date ON {{ this }} (due_date);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type ON {{ this }} (activity_type);
+      stg_deal_changes:
+        +materialized: incremental
+        +unique_key: "deal_id || '-' || change_date_to::text"
+        +on_schema_change: "append_new_columns"
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_deal_id ON {{ this }} (deal_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_change_date ON {{ this }} (change_date_to);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_field_key ON {{ this }} (current_change_field_key);
+      stg_users:
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_user_id ON {{ this }} (user_id);
+      stg_stages:
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_stage_id ON {{ this }} (stage_id);
+      stg_activity_types:
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type_id ON {{ this }} (activity_type_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type_key ON {{ this }} (activity_type_key);
+      
+    # Enriched layer (Gold) - business logic and aggregations
+    enriched:
+      +materialized: table
+      +post-hook: "ANALYZE {{ this }}"
+      
+      # Dimension tables
+      dim_users:
+        +schema: dimensions
+        +materialized: table
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_user_id ON {{ this }} (user_id);
+      dim_stages:
+        +schema: dimensions
+        +materialized: table
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_stage_id ON {{ this }} (stage_id);
+      dim_activity_types:
+        +schema: dimensions
+        +materialized: table
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type_id ON {{ this }} (activity_type_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type_key ON {{ this }} (activity_type_key);
+      
+      # Fact tables
+      fact_activities:
+        +schema: facts
+        +materialized: incremental
+        +unique_key: activity_id
+        +on_schema_change: "append_new_columns"
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_id ON {{ this }} (activity_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_user_deal ON {{ this }} (user_id, deal_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_due_date ON {{ this }} (due_date);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type ON {{ this }} (activity_type);
+      fact_deal_changes:
+        +schema: facts
+        +materialized: incremental
+        +unique_key: "deal_id || '-' || change_date_to::text"
+        +on_schema_change: "append_new_columns"
+        +post-hook: |
+          ANALYZE {{ this }};
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_deal_id ON {{ this }} (deal_id);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_change_date ON {{ this }} (change_date_to);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_field_key ON {{ this }} (current_change_field_key);
+          CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_deal_field ON {{ this }} (deal_id, current_change_field_key);
+    
+    # Reporting layer (Platinum) - business intelligence
+    reports:
+      +schema: marts
+      +materialized: table
+      +post-hook: |
+        ANALYZE {{ this }};
+        CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_month ON {{ this }} (month);
+        CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_kpi_funnel ON {{ this }} (kpi_name, funnel_step);
+
+# Global configurations
+vars:
+  # Project variables
+  project_name: "CRM Analytics"
+  data_owner: "Analytics Team"

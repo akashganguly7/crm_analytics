@@ -1,0 +1,24 @@
+
+    select
+      count(*) as failures,
+      count(*) != 0 as should_warn,
+      count(*) != 0 as should_error
+    from (
+      
+    
+  
+    
+    
+
+
+
+select current_change_field_key
+from "postgres"."facts"."fact_deal_changes"
+where current_change_field_key is null
+
+
+
+  
+  
+      
+    ) dbt_internal_test

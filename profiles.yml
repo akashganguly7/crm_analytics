@@ -1,4 +1,4 @@
-enpal_assessment_project:
+crm_analytics:
   outputs:
     dev:
       dbname: postgres

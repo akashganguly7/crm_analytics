@@ -1,0 +1,161 @@
+version: 2
+
+models:
+  - name: stg_activities
+    description: "Standardized activities with cleaned data types and deduplication"
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "due_date <= current_date + interval '1 year'"
+          config:
+            severity: warn
+    columns:
+      - name: activity_id
+        description: "Unique identifier for the activity"
+        tests:
+          - unique
+          - not_null
+      - name: activity_type
+        description: "Type of activity (follow_up, sc_2, meeting, etc.)"
+        tests:
+          - not_null
+      - name: user_id
+        description: "User ID assigned to this activity"
+        tests:
+          - not_null
+      - name: deal_id
+        description: "Deal ID associated with this activity"
+        tests:
+          - not_null
+      - name: is_completed
+        description: "Whether the activity is completed (boolean)"
+        tests:
+          - not_null
+      - name: due_date
+        description: "Due date and time for the activity"
+        tests:
+          - not_null
+      - name: is_overdue
+        description: "Whether the activity is overdue"
+        tests:
+          - not_null
+      - name: load_time
+        description: "When this record was loaded"
+        tests:
+          - not_null
+
+  - name: stg_activity_types
+    description: "Standardized activity types with boolean active status"
+    columns:
+      - name: activity_type_id
+        description: "Unique identifier for activity type"
+        tests:
+          - unique
+          - not_null
+      - name: activity_type_name
+        description: "Display name for the activity type"
+        tests:
+          - not_null
+      - name: is_active
+        description: "Whether this activity type is currently active (boolean)"
+        tests:
+          - not_null
+      - name: activity_type_key
+        description: "Internal type identifier"
+        tests:
+          - not_null
+          - unique
+      - name: load_time
+        description: "Timestamp when data was processed"
+        tests:
+          - not_null
+
+  - name: stg_deal_changes
+    description: "Standardized deal changes with change tracking and time analysis"
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "change_date_to >= change_date_from or change_date_from is null"
+          config:
+            severity: error
+    columns:
+      - name: deal_id
+        description: "Deal ID that was changed"
+        tests:
+          - not_null
+      - name: previous_change_field_key
+        description: "Previous field that was changed"
+      - name: current_change_field_key
+        description: "Current field that was changed"
+        tests:
+          - not_null
+      - name: previous_change_field_value
+        description: "Previous value of the field"
+      - name: current_change_field_value
+        description: "Current value of the field"
+        tests:
+          - not_null
+      - name: change_date_from
+        description: "Timestamp of previous change"
+      - name: change_date_to
+        description: "Timestamp of current change"
+        tests:
+          - not_null
+      - name: load_time
+        description: "Timestamp when data was processed"
+        tests:
+          - not_null
+
+  - name: stg_stages
+    description: "Standardized stages with categorization and incremental loading"
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "stage_id > 0"
+          config:
+            severity: error
+    columns:
+      - name: stage_id
+        description: "Unique identifier for the stage"
+        tests:
+          - unique
+          - not_null
+      - name: stage_name
+        description: "Display name for the stage"
+        tests:
+          - not_null
+      - name: stage_category
+        description: "Stage category (Early Stage, Mid Stage, Late Stage)"
+        tests:
+          - accepted_values:
+              values: ['Early Stage', 'Mid Stage', 'Late Stage']
+              config:
+                severity: warn
+      - name: load_time
+        description: "Timestamp when data was processed"
+        tests:
+          - not_null
+
+  - name: stg_users
+    description: "Standardized users with parsed names and email domains"
+    tests:
+      - dbt_utils.expression_is_true:
+          expression: "user_email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$'"
+          config:
+            severity: warn
+    columns:
+      - name: user_id
+        description: "Unique identifier for the user"
+        tests:
+          - unique
+          - not_null
+      - name: user_name
+        description: "Full name of the user"
+        tests:
+          - not_null
+      - name: user_email
+        description: "Email address of the user"
+        tests:
+          - not_null
+          - unique
+      - name: last_modified
+        description: "Last modification timestamp"
+        tests:
+          - not_null

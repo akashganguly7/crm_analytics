@@ -1,0 +1,11 @@
+
+    
+    
+
+
+
+select change_date_to
+from "postgres"."standardized"."stg_deal_changes"
+where change_date_to is null
+
+
