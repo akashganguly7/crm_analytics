@@ -107,9 +107,7 @@ models:
           CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_activity_type ON {{ this }} (activity_type);
       fact_deal_changes:
         +schema: facts
-        +materialized: incremental
-        +unique_key: "deal_id || '-' || change_date_to::text"
-        +on_schema_change: "append_new_columns"
+        +materialized: table
         +post-hook: |
           ANALYZE {{ this }};
           CREATE INDEX IF NOT EXISTS idx_{{ this.name }}_deal_id ON {{ this }} (deal_id);

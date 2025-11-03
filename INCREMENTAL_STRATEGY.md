@@ -27,17 +27,7 @@ This document outlines the incremental materialization strategy for the CRM Anal
   - Efficient fact table updates
   - Maintains referential integrity
 
-#### **3. fact_deal_changes**
-- **Materialization**: `incremental`
-- **Unique Key**: `deal_id || '-' || change_date_to::text`
-- **Strategy**: Process only new deal changes since last run
-- **Filter**: `load_time > (select max(load_time) from {{ this }})`
-- **Benefits**:
-  - Stays in sync with stg_deal_changes
-  - Efficient fact table updates
-  - Maintains business logic integrity
-
-### **📋 SPECIAL CASE - Full Refresh for SCD2**
+### **📋 Full Refresh Models**
 
 #### **stg_deal_changes** (Full Refresh)
 - **Materialization**: `table` (full refresh)
@@ -50,6 +40,14 @@ This document outlines the incremental materialization strategy for the CRM Anal
   - Slightly longer processing time vs incremental
   - Guarantees data accuracy for change tracking
   - Simpler, more maintainable code
+
+#### **fact_deal_changes** (Full Refresh)
+- **Materialization**: `table` (full refresh)
+- **Strategy**: Reads entire standardized deal changes dataset
+- **Rationale**: 
+  - Ensures complete fact table without dependency on incremental logic
+  - Simpler and more reliable data processing
+  - Full refresh guarantees data consistency
 
 ### **⚠️ MEDIUM PRIORITY - Consider for Future**
 
@@ -74,17 +72,13 @@ models:
         +materialized: incremental
         +unique_key: activity_id
         +on_schema_change: "append_new_columns"
-      
+    
     enriched:
       fact_activities:
         +materialized: incremental
         +unique_key: activity_id
         +on_schema_change: "append_new_columns"
       
-      fact_deal_changes:
-        +materialized: incremental
-        +unique_key: "deal_id || '-' || change_date_to::text"
-        +on_schema_change: "append_new_columns"
 ```
 
 ### **SQL Implementation Pattern**

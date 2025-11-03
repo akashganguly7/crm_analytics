@@ -3,9 +3,6 @@
 
 with deal_changes as (
     select * from {{ ref('stg_deal_changes') }}
-    {% if is_incremental() %}
-        where load_time > (select max(load_time) from {{ this }})
-    {% endif %}
 )
 
 select

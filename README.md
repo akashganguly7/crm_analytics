@@ -40,7 +40,7 @@ graph LR
 |-------|--------|---------|--------|--------------|
 | **Bronze** | `public` | Raw data ingestion | Source tables | Unprocessed, as-is data |
 | **Silver** | `standardized` | Data cleaning & standardization | `stg_*` | Deduplication, type conversion, SCD2 change tracking, **incremental processing** (where applicable) |
-| **Gold** | `dimensions` & `facts` | Business logic & dimensional modeling | `dim_*` & `fact_*` | Aggregations, relationships, **incremental updates** |
+| **Gold** | `dimensions` & `facts` | Business logic & dimensional modeling | `dim_*` & `fact_*` | Aggregations, relationships, full refresh materialization |
 | **Platinum** | `marts` | Business intelligence | `rep_*` | KPIs, reporting, analytics |
 
 ## 🚀 Quick Start
@@ -377,10 +377,10 @@ This project implements **incremental materialization** for high-volume, frequen
 #### **Incremental Models**
 - **`stg_activities`**: Processes only new activities since last run
 - **`fact_activities`**: Updates fact table with new activity data
-- **`fact_deal_changes`**: Processes new deal change events
 
-#### **Full Refresh Models (SCD2)**
+#### **Full Refresh Models**
 - **`stg_deal_changes`**: Reads entire source dataset and performs SCD2 logic on full history to ensure accurate change tracking across all historical records
+- **`fact_deal_changes`**: Reads entire standardized deal changes dataset for complete fact table
 
 #### **Performance Benefits**
 - **90% reduction** in processing time (from hours to minutes)
