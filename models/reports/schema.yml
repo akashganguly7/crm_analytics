@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: rep_sales_funnel_monthly
+    description: "Monthly sales funnel reporting with stage progression and activity metrics"
+    columns:
+      - name: month
+        description: "Month in YYYY-MM-DD format (first day of the month)"
+        tests:
+          - not_null
+      - name: kpi_name
+        description: "Type of KPI metric (Deals in Stage, Activities Completed, Total Deals)"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Deals in Stage', 'Activities Completed', 'Total Deals']
+      - name: funnel_step
+        description: "Specific funnel step or stage"
+        tests:
+          - not_null
+      - name: deals_count
+        description: "Number of deals or activities for this metric"
+        tests:
+          - not_null
