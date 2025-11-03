@@ -1,11 +1,9 @@
 -- Standardized deal changes table
 -- This model cleans and standardizes the raw deal changes data
+-- SCD2 implementation: Reads entire source dataset and performs SCD2 logic on full history
 
 with source_data as (
     select distinct * from {{ source('postgres_public', 'deal_changes') }}
-    {% if is_incremental() %}
-        where change_time::timestamp > (select max(change_date_to) from {{ this }})
-    {% endif %}
 ),
 
 windowed as (

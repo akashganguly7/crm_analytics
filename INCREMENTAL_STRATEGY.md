@@ -17,17 +17,7 @@ This document outlines the incremental materialization strategy for the CRM Anal
   - Handles high-volume activity data efficiently
   - Maintains data freshness
 
-#### **2. stg_deal_changes**
-- **Materialization**: `incremental`
-- **Unique Key**: `deal_id || '-' || change_time::text`
-- **Strategy**: Process only new deal changes since last run
-- **Filter**: `change_time::timestamp > (select max(change_date_to) from {{ this }})`
-- **Benefits**:
-  - Event-driven processing
-  - Handles deal progression efficiently
-  - Maintains change history integrity
-
-#### **3. fact_activities**
+#### **2. fact_activities**
 - **Materialization**: `incremental`
 - **Unique Key**: `activity_id`
 - **Strategy**: Process only new activities since last run
@@ -37,7 +27,7 @@ This document outlines the incremental materialization strategy for the CRM Anal
   - Efficient fact table updates
   - Maintains referential integrity
 
-#### **4. fact_deal_changes**
+#### **3. fact_deal_changes**
 - **Materialization**: `incremental`
 - **Unique Key**: `deal_id || '-' || change_date_to::text`
 - **Strategy**: Process only new deal changes since last run
@@ -46,6 +36,20 @@ This document outlines the incremental materialization strategy for the CRM Anal
   - Stays in sync with stg_deal_changes
   - Efficient fact table updates
   - Maintains business logic integrity
+
+### **📋 SPECIAL CASE - Full Refresh for SCD2**
+
+#### **stg_deal_changes** (Full Refresh)
+- **Materialization**: `table` (full refresh)
+- **Strategy**: Reads entire source dataset and performs SCD2 logic on complete history
+- **Rationale**: 
+  - SCD2 requires lag operations across all historical records for each deal_id
+  - Incremental processing would only see new records, breaking SCD2 change tracking
+  - Full refresh ensures accurate `previous_change_*` and `change_date_from` calculations
+- **Trade-off**: 
+  - Slightly longer processing time vs incremental
+  - Guarantees data accuracy for change tracking
+  - Simpler, more maintainable code
 
 ### **⚠️ MEDIUM PRIORITY - Consider for Future**
 
@@ -71,11 +75,6 @@ models:
         +unique_key: activity_id
         +on_schema_change: "append_new_columns"
       
-      stg_deal_changes:
-        +materialized: incremental
-        +unique_key: "deal_id || '-' || change_time::text"
-        +on_schema_change: "append_new_columns"
-    
     enriched:
       fact_activities:
         +materialized: incremental
